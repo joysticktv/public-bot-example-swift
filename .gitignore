@@ -1,0 +1,8 @@
+.build/
+.swiftpm/
+JoyBar.app/
+Resources/AppIcon.icns
+DerivedData/
+*.xcodeproj/xcuserdata/
+tokens.json
+.DS_Store
