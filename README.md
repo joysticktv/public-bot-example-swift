@@ -54,11 +54,21 @@ code, so the repo reads as a worked reference:
 | `chat:read` | chat in the live feed | `GatewayEventDecoder` (`ChatMessage`) |
 | `stream:read` (events) | tips / follows / subs / viewer count | `GatewayEventDecoder` (`StreamEvent`) |
 | `subscribers:read` | subscriber count | `GatewayEventDecoder` (`SubscriberCountUpdated`) |
-| `chat:write` | quick-send box · command auto-responder · viewer greeter | `BotActions.sendMessage()` → `POST /api/v1/chat/messages` |
+| `chat:write` | quick-send box (REST or gateway) · command auto-responder · viewer greeter | `BotActions.sendMessage()` → `POST /api/v1/chat/messages`; `GatewayClient.perform("send_message", …)` |
 | `chat:moderate` | Delete / Mute / Unmute / Ban on a chat row | `BotActions.*` (REST) + `GatewayClient.perform("unmute_user")` |
 | `chat:whisper:write` | thank-you whisper to new followers/subs | `GatewayClient.perform("send_whisper", …)` (socket-only) |
 | `stream:manage` | banned-words moderation pane (list/add/remove) | `BotActions.bannedWords()` / `addBannedWord()` / `removeBannedWord()` → `/api/v1/banned-words` |
 | `ViewUserPresence` | greet viewers on join | `GatewayEventDecoder` (`UserPresence`) → `AppModel.greet` |
+
+**Posting as the streamer.** A message can appear from the bot or from the
+streamer, but that isn't chosen per message: a `send_mode` field in the request
+is ignored. It comes from the bot's **Messages appear from** setting in its app
+settings on joystick.tv, and posting as the streamer also needs each streamer to
+approve it on their install (at install, or through the reauthorize prompt sent
+when the setting changes). Until both are in place, messages post as the bot.
+The REST reply's `send_mode` (`bot_identity` / `user_identity`) says which one
+happened, and JoyBar shows it in the status line. The gateway sends no reply;
+a message posted as the streamer comes back on the feed as their own chat.
 
 **Two transports, both shown:** REST (`BotAPIClient` reads, `BotActions` writes)
 over bearer JWT, and the realtime gateway (`GatewayClient`) over ActionCable.

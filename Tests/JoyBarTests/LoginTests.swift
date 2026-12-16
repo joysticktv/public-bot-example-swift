@@ -72,6 +72,17 @@ final class LoginTests: XCTestCase {
         XCTAssertEqual(stream.channelId, "abc")
     }
 
+    func testSendMessageResultReportsSendMode() throws {
+        let d = JSONDecoder(); d.keyDecodingStrategy = .convertFromSnakeCase
+        let asStreamer = try d.decode(SendMessageResultDTO.self,
+            from: Data(#"{"sent":true,"send_mode":"user_identity","text":"hi"}"#.utf8))
+        XCTAssertTrue(asStreamer.sent)
+        XCTAssertTrue(asStreamer.postedAsStreamer)
+        let asBot = try d.decode(SendMessageResultDTO.self,
+            from: Data(#"{"sent":true,"send_mode":"bot_identity","text":"hi"}"#.utf8))
+        XCTAssertFalse(asBot.postedAsStreamer)
+    }
+
     // Gateway envelopes → GatewayMessage. Shapes mirror the backend
     // serializers and StreamEvent metadata (a JSON-encoded string).
     func testDecodeChatMessage() {

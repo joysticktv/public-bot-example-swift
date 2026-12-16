@@ -254,25 +254,41 @@ struct EventRow: View {
     }
 }
 
-/// Post a message to chat as the bot (SendMessage). Shown only when the token
+/// Post a message to chat over REST or the gateway (SendMessage). Shown only when the token
 /// granted `chat:write`.
 struct ComposeView: View {
     @ObservedObject var model: AppModel
     @State private var text = ""
     @State private var sending = false
+    @State private var transport: AppModel.ChatTransport = .rest
 
     var body: some View {
-        HStack(spacing: 8) {
-            TextField("Message as bot…", text: $text)
-                .textFieldStyle(.roundedBorder)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                // REST or the realtime gateway: two ways to send the same message.
+                Picker("Send via", selection: $transport) {
+                    ForEach(AppModel.ChatTransport.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                .help("Send over REST (POST /api/v1/chat/messages) or the gateway (send_message)")
+                TextField("Message to chat…", text: $text)
+                    .textFieldStyle(.roundedBorder)
+                    .controlSize(.large)
+                    .onSubmit(send)
+                Button(action: send) {
+                    Image(systemName: "paperplane.fill")
+                }
+                .buttonStyle(.borderedProminent)
                 .controlSize(.large)
-                .onSubmit(send)
-            Button(action: send) {
-                Image(systemName: "paperplane.fill")
+                .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty || sending)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty || sending)
+            if let result = model.lastSendResult {
+                Text(result)
+                    .font(.caption2).foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
         }
         .padding(.horizontal, 12).padding(.vertical, 10)
     }
@@ -283,7 +299,7 @@ struct ComposeView: View {
         text = ""
         sending = true
         Task {
-            await model.sendChat(toSend)
+            await model.sendChat(toSend, via: transport)
             sending = false
         }
     }
