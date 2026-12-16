@@ -47,3 +47,13 @@ struct PaginationDTO: Decodable {
 struct UsernameDTO: Decodable {
     let username: String
 }
+
+/// `POST /api/v1/chat/messages` → 201 `{sent, send_mode, text}`.
+struct SendMessageResultDTO: Decodable {
+    let sent: Bool
+    /// `bot_identity` or `user_identity`: who the message actually posted as.
+    let sendMode: String
+    let text: String
+
+    var postedAsStreamer: Bool { sendMode == "user_identity" }
+}

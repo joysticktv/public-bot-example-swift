@@ -33,6 +33,9 @@ final class AppModel: ObservableObject {
     @Published var whisperThanksEnabled = Prefs.bool("whisperThanks", default: false) { didSet { Prefs.set("whisperThanks", whisperThanksEnabled) } }
     @Published var ttsEnabled = Prefs.bool("tts", default: false) { didSet { Prefs.set("tts", ttsEnabled) } }
     @Published var statusMessage: String?
+    /// Outcome of the last chat send, shown under the compose box: which
+    /// transport, and (over REST) who the server says it posted as.
+    @Published private(set) var lastSendResult: String?
 
     // Live goals + subathon
     @Published var tipGoal: TipGoal?
@@ -656,15 +659,44 @@ final class AppModel: ObservableObject {
         return BotActions(baseURL: config.apiBaseURL, accessToken: token)
     }
 
-    /// Post a message to chat as the bot (SendMessage).
-    func sendChat(_ text: String) async {
+    /// How a chat message goes out. Both run the same server-side pipeline
+    /// (chat rules, rate limit, send mode), so the message looks the same in chat.
+    enum ChatTransport: String, CaseIterable, Identifiable {
+        case rest = "REST"
+        case gateway = "Gateway"
+        var id: String { rawValue }
+    }
+
+    /// Post a message to chat (SendMessage). It appears from the bot or from
+    /// the streamer depending on the bot's "Messages appear from" setting and
+    /// whether the streamer approved posting as them; JoyBar can't pick per message.
+    func sendChat(_ text: String, via transport: ChatTransport = .rest) async {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, let actions = botActions else { return }
-        do {
-            try await actions.sendMessage(text)
-            statusMessage = "Sent"
-        } catch {
-            statusMessage = "Send failed: \(error.localizedDescription)"
+        guard !text.isEmpty else { return }
+        switch transport {
+        case .rest:
+            guard let actions = botActions else { return }
+            do {
+                let result = try await actions.sendMessage(text)
+                let who = result.postedAsStreamer ? "the streamer" : "the bot"
+                lastSendResult = "Last send: REST, as \(who) (\(result.sendMode))"
+                statusMessage = "Sent over REST as \(who) (send_mode: \(result.sendMode))"
+            } catch {
+                lastSendResult = "Last send: REST, failed: \(error.localizedDescription)"
+                statusMessage = "Send failed: \(error.localizedDescription)"
+            }
+        case .gateway:
+            // `GatewayChannel#perform("send_message")` with the channel and text.
+            // The socket sends no acknowledgement. A message posted as the
+            // streamer comes back on the feed as a normal chat message from them.
+            guard gatewayConnected, let channelID, let gateway else {
+                lastSendResult = "Last send: Gateway, not connected"
+                statusMessage = "Gateway not connected"
+                return
+            }
+            gateway.perform(action: "send_message", data: ["channelId": channelID, "text": text])
+            lastSendResult = "Last send: Gateway (the socket doesn't say who it posted as; check chat)"
+            statusMessage = "Sent over the gateway (no reply on the socket; check chat for who it's from)"
         }
     }
 

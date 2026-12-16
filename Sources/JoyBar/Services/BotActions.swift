@@ -8,10 +8,19 @@ struct BotActions {
     let baseURL: URL
     let accessToken: String
 
-    /// SendMessage (`chat:write`) — post a message to chat as the bot.
+    /// SendMessage (`chat:write`) — post a message to chat.
     /// `POST /api/v1/chat/messages`  body: `{"text": "..."}`  → 201 `{sent, send_mode, text}`.
-    func sendMessage(_ text: String) async throws {
-        try await perform("api/v1/chat/messages", method: "POST", json: ["text": text])
+    ///
+    /// Who the message appears from is not a request field. It's the bot's
+    /// "Messages appear from" setting, and posting as the streamer also needs
+    /// the streamer to approve it on their install. Until both are true the
+    /// message posts as the bot. The reply's `send_mode` (`bot_identity` or
+    /// `user_identity`) says which one actually happened.
+    func sendMessage(_ text: String) async throws -> SendMessageResultDTO {
+        let data = try await perform("api/v1/chat/messages", method: "POST", json: ["text": text])
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return try decoder.decode(SendMessageResultDTO.self, from: data)
     }
 
     /// DeleteMessage (`chat:moderate`) — remove a message from chat.
